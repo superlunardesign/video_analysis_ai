@@ -1856,6 +1856,17 @@ def store_hook_formulas(analysis_id, gpt_result, metadata=None, video_url=None, 
 
     saved = []
     try:
+        # Delete formulas from prior analyses of the same video to avoid duplicates on reanalysis
+        if video_url:
+            old = HookFormula.query.filter(
+                HookFormula.video_url == video_url,
+                HookFormula.analysis_id != analysis_id,
+            ).all()
+            if old:
+                for o in old:
+                    db.session.delete(o)
+                print(f"[HOOK FORMULAS] Removed {len(old)} old formulas for reanalyzed video")
+
         for f in formulas_to_save:
             record = HookFormula(
                 analysis_id=analysis_id,
@@ -5948,6 +5959,8 @@ def delete_analysis(analysis_id):
         return jsonify({'error': 'Analysis not found'}), 404
 
     try:
+        from models import HookFormula
+        HookFormula.query.filter_by(analysis_id=analysis_id).delete()
         db.session.delete(analysis)
         db.session.commit()
         return jsonify({'status': 'success'}), 200
