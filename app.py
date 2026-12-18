@@ -1842,13 +1842,25 @@ def store_hook_formulas(analysis_id, gpt_result, metadata=None, video_url=None, 
 
     rep_formula = replication.get('hook_formula')
     if rep_formula and rep_formula.lower() not in ('none', 'visual-only hook', ''):
-        already_saved = any(f['formula_template'] == rep_formula for f in formulas_to_save)
+        rep_clean = rep_formula.split('(')[0].strip().lower()
+        already_saved = any(
+            rep_clean in f['formula_template'].lower() or
+            f['formula_template'].split('(')[0].strip().lower() in rep_clean
+            for f in formulas_to_save
+        )
         if not already_saved:
             formulas_to_save.append({
                 'formula_template': rep_formula,
                 'hook_types': ['verbal', 'structural'],
                 'formula_name': replication.get('formula_name'),
             })
+        else:
+            for f in formulas_to_save:
+                if not f.get('formula_name'):
+                    f['formula_name'] = replication.get('formula_name')
+                if 'structural' not in f['hook_types']:
+                    f['hook_types'].append('structural')
+                break
 
     if not formulas_to_save:
         print(f"[HOOK FORMULAS] No hook formulas extracted for analysis #{analysis_id}")
@@ -5986,21 +5998,34 @@ def cleanup_duplicate_formulas():
         .having(func.count(HookFormula.id) > 1) \
         .all()
 
-    removed = 0
+    removed_old = 0
+    removed_overlap = 0
     kept = 0
     for video_url, count in dupes:
         formulas = HookFormula.query.filter_by(video_url=video_url) \
             .order_by(HookFormula.analysis_id.desc()).all()
         newest_analysis_id = formulas[0].analysis_id
+        # Remove formulas from older analyses
         for f in formulas:
             if f.analysis_id != newest_analysis_id:
                 db.session.delete(f)
-                removed += 1
+                removed_old += 1
+
+        # Remove near-duplicate templates within the same analysis
+        newest = [f for f in formulas if f.analysis_id == newest_analysis_id]
+        seen_templates = []
+        for f in newest:
+            clean = f.formula_template.split('(')[0].strip().lower()
+            is_dup = any(clean in s or s in clean for s in seen_templates)
+            if is_dup:
+                db.session.delete(f)
+                removed_overlap += 1
             else:
+                seen_templates.append(clean)
                 kept += 1
 
     db.session.commit()
-    return f"Cleanup complete: removed {removed} duplicate formulas, kept {kept} from latest analyses across {len(dupes)} videos."
+    return f"Cleanup complete: removed {removed_old} old-analysis dupes + {removed_overlap} same-analysis overlaps, kept {kept} across {len(dupes)} videos."
 
 
 @app.route("/debug/db-check")
