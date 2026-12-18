@@ -1561,8 +1561,86 @@ Use these insights to identify:
     return section
 
 
+FORMAT_SIMILARITY_MAP = {
+    'hook_type': {
+        frozenset({'direct_address', 'controversy'}): 0.5,
+        frozenset({'curiosity_gap', 'list_tease'}): 0.5,
+        frozenset({'text_reveal', 'shocking_stat'}): 0.5,
+        frozenset({'transformation_tease', 'process_start'}): 0.5,
+        frozenset({'question', 'curiosity_gap'}): 0.5,
+        frozenset({'relatable_scenario', 'direct_address'}): 0.3,
+    },
+    'structure': {
+        frozenset({'hook_list_cta', 'hook_buildup_reveal'}): 0.5,
+        frozenset({'hook_problem_solution', 'hook_tutorial_steps'}): 0.5,
+        frozenset({'hook_story_lesson', 'hook_buildup_reveal'}): 0.5,
+        frozenset({'hook_demo_proof', 'hook_process_result'}): 0.5,
+        frozenset({'hook_compare_verdict', 'hook_list_cta'}): 0.3,
+    },
+    'pacing': {
+        frozenset({'fast_cuts', 'rapid_fire'}): 0.5,
+        frozenset({'slow_reveal', 'steady_build'}): 0.5,
+        frozenset({'steady_build', 'dramatic_pause'}): 0.3,
+    },
+    'content_format': {
+        frozenset({'talking_head', 'mixed_format'}): 0.5,
+        frozenset({'process_video', 'before_after'}): 0.5,
+        frozenset({'talking_head', 'storytime'}): 0.3,
+        frozenset({'screen_recording', 'mixed_format'}): 0.3,
+        frozenset({'product_showcase', 'before_after'}): 0.3,
+    },
+    'payoff_type': {
+        frozenset({'information_delivery', 'list_completion'}): 0.5,
+        frozenset({'transformation_reveal', 'demonstration_result'}): 0.5,
+        frozenset({'emotional_punch', 'satisfaction_loop'}): 0.3,
+        frozenset({'call_to_action', 'information_delivery'}): 0.3,
+    },
+    'text_strategy': {
+        frozenset({'bold_statements', 'caption_heavy'}): 0.3,
+        frozenset({'step_labels', 'caption_heavy'}): 0.3,
+        frozenset({'minimal_text', 'none'}): 0.5,
+        frozenset({'conversation_style', 'minimal_text'}): 0.3,
+    },
+    'audio_approach': {
+        frozenset({'original_voiceover', 'mixed_voice_and_music'}): 0.5,
+        frozenset({'trending_sound', 'song_with_text'}): 0.3,
+    },
+}
+
+
+def _fingerprint_key_score(key, val_a, val_b):
+    """Score a single fingerprint key: 1.0 for exact match, partial for related values, 0 otherwise."""
+    if not val_a or not val_b:
+        return 0.0
+    a, b = val_a.lower(), val_b.lower()
+    if a == b:
+        return 1.0
+    related = FORMAT_SIMILARITY_MAP.get(key, {})
+    pair = frozenset({a, b})
+    return related.get(pair, 0.0)
+
+
+def _describe_match(current_fp, matched_fp, matched_keys_detail):
+    """Build a human-readable similarity description from matched fingerprint keys."""
+    exact = [k for k, s in matched_keys_detail if s == 1.0]
+    partial = [k for k, s in matched_keys_detail if 0 < s < 1.0]
+    parts = []
+    labels = {
+        'hook_type': 'hook type', 'structure': 'structure', 'pacing': 'pacing',
+        'text_strategy': 'text strategy', 'audio_approach': 'audio approach',
+        'content_format': 'content format', 'payoff_type': 'payoff type',
+    }
+    if exact:
+        vals = [f"{labels.get(k, k)} ({current_fp.get(k, '?')})" for k in exact]
+        parts.append(f"Identical {', '.join(vals)}")
+    if partial:
+        vals = [f"{labels.get(k, k)} ({current_fp.get(k, '?')} ≈ {matched_fp.get(k, '?')})" for k in partial]
+        parts.append(f"Similar {', '.join(vals)}")
+    return '. '.join(parts) if parts else 'Similar format'
+
+
 def find_format_matches(current_fingerprint, user_id=None, exclude_analysis_id=None):
-    """Find previously analyzed videos with similar format fingerprints."""
+    """Find previously analyzed videos with similar format fingerprints using fuzzy matching."""
     if not current_fingerprint:
         return None
 
@@ -1583,26 +1661,30 @@ def find_format_matches(current_fingerprint, user_id=None, exclude_analysis_id=N
 
     best_match = None
     best_score = 0
+    best_detail = []
 
     for analysis in candidates:
         fp = analysis.format_fingerprint
         if not fp or not isinstance(fp, dict):
             continue
 
-        matched = sum(1 for k in compare_keys
-                      if current_fingerprint.get(k) and fp.get(k)
-                      and current_fingerprint[k].lower() == fp[k].lower())
-        score = matched / len(compare_keys)
+        key_scores = []
+        for k in compare_keys:
+            s = _fingerprint_key_score(k, current_fingerprint.get(k), fp.get(k))
+            key_scores.append((k, s))
+        score = sum(s for _, s in key_scores) / len(compare_keys)
 
-        if score > best_score and score >= 0.57:  # At least 4/7 keys match
+        if score > best_score and score >= 0.5:
             best_score = score
+            best_detail = key_scores
             data = analysis.analysis_data or {}
             best_match = {
                 'analysis_id': analysis.id,
                 'video_url': analysis.video_url,
                 'video_title': analysis.video_title or 'Untitled',
                 'score': round(score, 2),
-                'matched_keys': matched,
+                'matched_keys': sum(1 for _, s in key_scores if s > 0),
+                'key_scores': key_scores,
                 'fingerprint': fp,
                 'view_count': data.get('view_count', data.get('actual_view_count', '')),
                 'what_this_video_is': (data.get('what_this_video_is') or '')[:500],
@@ -1612,9 +1694,11 @@ def find_format_matches(current_fingerprint, user_id=None, exclude_analysis_id=N
             }
 
     if best_match:
+        best_match['similarity_description'] = _describe_match(
+            current_fingerprint, best_match['fingerprint'], best_detail)
         print(f"[FORMAT MATCH] Found match: Analysis #{best_match['analysis_id']} "
-              f"({best_match['video_title']}) — {best_match['matched_keys']}/7 keys, "
-              f"score={best_match['score']}")
+              f"({best_match['video_title']}) — score={best_match['score']}, "
+              f"keys: {[(k, round(s, 1)) for k, s in best_detail if s > 0]}")
     return best_match
 
 
@@ -4527,69 +4611,9 @@ Key patterns for video analysis:
                 'audio_analysis': audio_analysis,
             }
         else:
-            # Look for format matches from prior analyses
-            update_progress(current_analysis_id, 'deep_analysis', 'Checking for format matches...', 73)
+            # Format matching happens post-analysis when the full fingerprint is available
+            update_progress(current_analysis_id, 'deep_analysis', 'Preparing analysis...', 73)
             format_match_context = None
-            try:
-                prior_analyses = Analysis.query.filter(
-                    Analysis.format_fingerprint.isnot(None),
-                    Analysis.status == 'completed',
-                    Analysis.id != current_analysis_id
-                ).order_by(Analysis.created_at.desc()).limit(100).all()
-
-                if prior_analyses:
-                    audio_ctx = transcript_data.get('audio_context', {})
-                    is_song = transcript_data.get('is_song_lyrics', False)
-                    has_speech = audio_ctx.get('has_meaningful_speech', False)
-                    if is_song:
-                        audio_tag = 'song_with_text'
-                    elif has_speech:
-                        audio_tag = 'original_voiceover'
-                    else:
-                        audio_tag = 'original_sound_no_speech'
-
-                    preliminary_fp = {'audio_approach': audio_tag}
-                    best_match = None
-                    best_score = 0
-
-                    for a in prior_analyses:
-                        fp = a.format_fingerprint
-                        if not fp or not isinstance(fp, dict):
-                            continue
-                        compare_keys = ['hook_type', 'structure', 'pacing', 'text_strategy',
-                                        'content_format', 'payoff_type']
-                        matched = sum(1 for k in compare_keys
-                                      if fp.get(k) and preliminary_fp.get(k)
-                                      and fp[k].lower() == preliminary_fp[k].lower())
-                        if preliminary_fp.get('audio_approach') and fp.get('audio_approach'):
-                            if preliminary_fp['audio_approach'].lower() == fp['audio_approach'].lower():
-                                matched += 1
-                        score = matched / 7
-                        if score > best_score:
-                            best_score = score
-                            data = a.analysis_data or {}
-                            best_match = {
-                                'analysis_id': a.id,
-                                'video_url': a.video_url,
-                                'video_title': a.video_title or 'Untitled',
-                                'score': round(score, 2),
-                                'matched_keys': matched,
-                                'fingerprint': fp,
-                                'view_count': data.get('view_count', data.get('actual_view_count', '')),
-                                'what_this_video_is': (data.get('what_this_video_is') or '')[:500],
-                                'why_it_performed': (data.get('why_it_performed') or '')[:500],
-                                'improvements': (data.get('improvements') or '')[:300],
-                                'scores': data.get('scores', {}),
-                            }
-
-                    if best_match and best_score >= 0.43:
-                        format_match_context = best_match
-                        print(f"[FORMAT MATCH] Pre-analysis match: #{best_match['analysis_id']} "
-                              f"({best_match['video_title']}) score={best_score}")
-                    else:
-                        print(f"[FORMAT MATCH] No strong match found (best score: {best_score:.2f})")
-            except Exception as e:
-                print(f"[FORMAT MATCH] Error during matching: {e}")
 
             # Classify video performance before analysis
             perf_classification = None
@@ -4656,7 +4680,7 @@ Key patterns for video analysis:
                         if post_match:
                             gpt_result['format_match'] = {
                                 'reference_video': f"{post_match['video_title']} (Analysis #{post_match['analysis_id']})",
-                                'similarity': post_match['fingerprint'].get('format_summary', 'Similar format'),
+                                'similarity': post_match.get('similarity_description', 'Similar format'),
                                 'ref_views': post_match.get('view_count', 'unknown'),
                                 'ref_what': post_match.get('what_this_video_is', ''),
                                 'ref_why': post_match.get('why_it_performed', ''),
@@ -4664,7 +4688,8 @@ Key patterns for video analysis:
                                 'ref_analysis_id': post_match['analysis_id'],
                                 'match_score': post_match['score'],
                             }
-                            print(f"[FORMAT MATCH] Post-analysis match found: #{post_match['analysis_id']}")
+                            print(f"[FORMAT MATCH] Post-analysis match found: #{post_match['analysis_id']} "
+                                  f"— {post_match.get('similarity_description', '')}")
                     except Exception as e:
                         print(f"[FORMAT MATCH] Post-match error: {e}")
 
