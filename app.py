@@ -2152,7 +2152,7 @@ def retrieve_successful_references(user_id, goal=None, content_type=None, exclud
     return results
 
 
-def run_main_analysis(transcript_text, frames_summaries_text, creator_note, platform, target_duration, goal, tone, audience, knowledge_context, view_count=None, performance_level='unknown', metadata=None, audio_insights=None, analysis_depth='standard', comment_insights=None, format_match_context=None, performance_classification=None, successful_references=None):
+def run_main_analysis(transcript_text, frames_summaries_text, creator_note, platform, target_duration, goal, tone, audience, knowledge_context, view_count=None, performance_level='unknown', metadata=None, audio_insights=None, analysis_depth='standard', comment_insights=None, format_match_context=None, performance_classification=None, successful_references=None, analysis_model='sonnet'):
     """Comprehensive analysis that adapts to ALL video types with deep insights"""
     
     # First analyze frames to understand visual content
@@ -3088,9 +3088,12 @@ manufacturing a fix — fewer real improvements beat three invented ones.
         print(f"[INFO] Visual satisfaction score: {visual_content_analysis.get('satisfaction_analysis', {}).get('satisfaction_score', 0)}/5")
         print(f"[INFO] Knowledge base: {len(knowledge_context)} chars")
 
+        model_id = "claude-opus-5-5" if analysis_model == 'opus' else "claude-sonnet-5-5"
+        print(f"[INFO] Using analysis model: {model_id} (selected: {analysis_model})")
+
         gpt_response = _api_retry(
             claude_client.messages.create,
-            model="claude-sonnet-5-5",
+            model=model_id,
             max_tokens=12000,
             thinking={"type": "adaptive"},
             output_config={"effort": "high"},
@@ -3757,6 +3760,7 @@ def process():
         'force_refresh': request.form.get('force_refresh', 'false').lower() == 'true',
         'results_speed': request.form.get('results_speed', 'standard').strip(),
         'vision_model': request.form.get('vision_model', 'auto').strip(),
+        'analysis_model': request.form.get('analysis_model', 'sonnet').strip(),
     }
     user_id = current_user.id
 
@@ -3834,6 +3838,7 @@ def analyze_upload():
         'force_refresh': False,
         'results_speed': request.form.get('results_speed', 'standard').strip(),
         'vision_model': request.form.get('vision_model', 'auto').strip(),
+        'analysis_model': request.form.get('analysis_model', 'sonnet').strip(),
         'is_upload': True,
     }
 
@@ -4636,6 +4641,7 @@ Key patterns for video analysis:
                     format_match_context=format_match_context,
                     performance_classification=perf_classification,
                     successful_references=successful_refs,
+                    analysis_model=form_data.get('analysis_model', 'sonnet'),
                 )
 
                 # Post-analysis format match: now that we have the full fingerprint,

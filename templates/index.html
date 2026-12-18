@@ -719,6 +719,15 @@
                                 </div>
 
                                 <div class="field-group">
+                                    <label for="analysis_model">Analysis Model</label>
+                                    <select id="analysis_model" name="analysis_model">
+                                        <option value="sonnet" selected>Sonnet (fast, recommended)</option>
+                                        <option value="opus">Opus (deeper reasoning, slower)</option>
+                                    </select>
+                                    <span class="helper-text">Opus provides deeper analysis but takes longer</span>
+                                </div>
+
+                                <div class="field-group">
                                     <label for="analysis_depth">Analysis Depth</label>
                                     <select id="analysis_depth" name="analysis_depth">
                                         <option value="standard" selected>Standard</option>
