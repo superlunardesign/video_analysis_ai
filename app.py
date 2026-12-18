@@ -1622,20 +1622,60 @@ def _fingerprint_key_score(key, val_a, val_b):
 
 def _describe_match(current_fp, matched_fp, matched_keys_detail):
     """Build a human-readable similarity description from matched fingerprint keys."""
+    friendly = {
+        'hook_type': {
+            'text_reveal': 'text reveal hook', 'question': 'question hook',
+            'controversy': 'controversy hook', 'transformation_tease': 'transformation tease',
+            'process_start': 'process opening', 'shocking_stat': 'shocking stat hook',
+            'relatable_scenario': 'relatable scenario', 'curiosity_gap': 'curiosity gap',
+            'list_tease': 'list tease', 'direct_address': 'direct address hook',
+        },
+        'structure': {
+            'hook_buildup_reveal': 'buildup-to-reveal', 'hook_list_cta': 'list with CTA',
+            'hook_process_result': 'process-to-result', 'hook_story_lesson': 'story-to-lesson',
+            'hook_compare_verdict': 'compare-and-verdict', 'hook_demo_proof': 'demo-and-proof',
+            'hook_problem_solution': 'problem-solution', 'hook_tutorial_steps': 'tutorial steps',
+        },
+        'pacing': {
+            'fast_cuts': 'fast cuts', 'slow_reveal': 'slow reveal', 'steady_build': 'steady build',
+            'rapid_fire': 'rapid-fire pacing', 'dramatic_pause': 'dramatic pauses',
+        },
+        'text_strategy': {
+            'bold_statements': 'bold text statements', 'step_labels': 'step labels',
+            'minimal_text': 'minimal text', 'conversation_style': 'conversational text',
+            'caption_heavy': 'heavy captions', 'none': 'no text overlay',
+        },
+        'audio_approach': {
+            'original_voiceover': 'original voiceover', 'trending_sound': 'trending sound',
+            'original_sound_no_speech': 'original sound (no speech)',
+            'song_with_text': 'song with text', 'mixed_voice_and_music': 'voice and music mix',
+        },
+        'content_format': {
+            'talking_head': 'talking head', 'process_video': 'process video',
+            'before_after': 'before/after', 'screen_recording': 'screen recording',
+            'lifestyle_clip': 'lifestyle clip', 'text_on_screen': 'text on screen',
+            'mixed_format': 'mixed format', 'product_showcase': 'product showcase',
+            'storytime': 'storytime', 'skit': 'skit',
+        },
+        'payoff_type': {
+            'transformation_reveal': 'transformation reveal', 'information_delivery': 'information delivery',
+            'emotional_punch': 'emotional punch', 'demonstration_result': 'demonstration result',
+            'list_completion': 'list completion', 'cliffhanger': 'cliffhanger',
+            'call_to_action': 'call to action', 'satisfaction_loop': 'satisfaction loop',
+        },
+    }
+    def _friendly_val(key, val):
+        return friendly.get(key, {}).get(val, val.replace('_', ' '))
+
     exact = [k for k, s in matched_keys_detail if s == 1.0]
     partial = [k for k, s in matched_keys_detail if 0 < s < 1.0]
     parts = []
-    labels = {
-        'hook_type': 'hook type', 'structure': 'structure', 'pacing': 'pacing',
-        'text_strategy': 'text strategy', 'audio_approach': 'audio approach',
-        'content_format': 'content format', 'payoff_type': 'payoff type',
-    }
     if exact:
-        vals = [f"{labels.get(k, k)} ({current_fp.get(k, '?')})" for k in exact]
-        parts.append(f"Identical {', '.join(vals)}")
+        descriptions = [_friendly_val(k, current_fp.get(k, '?')) for k in exact]
+        parts.append(f"Both use {', '.join(descriptions)}")
     if partial:
-        vals = [f"{labels.get(k, k)} ({current_fp.get(k, '?')} ≈ {matched_fp.get(k, '?')})" for k in partial]
-        parts.append(f"Similar {', '.join(vals)}")
+        descriptions = [f"{_friendly_val(k, current_fp.get(k, '?'))} (vs. {_friendly_val(k, matched_fp.get(k, '?'))})" for k in partial]
+        parts.append(f"Similar approach: {', '.join(descriptions)}")
     return '. '.join(parts) if parts else 'Similar format'
 
 
