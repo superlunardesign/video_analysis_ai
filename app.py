@@ -3090,15 +3090,17 @@ manufacturing a fix — fewer real improvements beat three invented ones.
 
         gpt_response = _api_retry(
             claude_client.messages.create,
-            model="claude-sonnet-4-5-20250929",
+            model="claude-sonnet-5-5",
             max_tokens=12000,
-            system="You are an expert in video structure, retention psychology, and content strategy. You identify what a video IS before judging it — its format, its likely goal, and how well it executes on its own terms. You analyze the specific psychological mechanisms at work: curiosity gaps, tension loops, promise/payoff timing. You never default to generic viral advice or one-size-fits-all hook templates. Your suggestions respect the creator's voice, niche, and format — you improve their video, not replace it with a different one. Correctly interpret audio based on visual context - if someone is drawing, sounds are likely marker/pen sounds, not animal noises.",
+            thinking={"type": "adaptive"},
+            output_config={"effort": "high"},
+            system="You are an expert in video structure, retention psychology, and content strategy. You identify what a video IS before judging it — its format, its likely goal, and how well it executes on its own terms. You analyze the specific psychological mechanisms at work: curiosity gaps, tension loops, promise/payoff timing. You never default to generic viral advice or one-size-fits-all hook templates. Your suggestions respect the creator's voice, niche, and format — you improve their video, not replace it with a different one. Correctly interpret audio based on visual context - if someone is drawing, sounds are likely marker/pen sounds, not animal noises. Ground every claim in what you actually observe in the transcript, frames, and metadata provided. Do not fabricate statistics, engagement numbers, or specific claims about trending topics. When referencing pop culture, memes, or humor, only do so when the evidence in the video supports it. If you are unsure about something, say so rather than guessing.",
             messages=[
                 {"role": "user", "content": prompt}
             ]
         )
 
-        response_text = gpt_response.content[0].text.strip()
+        response_text = next(block.text for block in gpt_response.content if block.type == "text").strip()
         raw_response_text = response_text  # Save for fallback
 
         # Parse delimiter-based response (no JSON issues!)
