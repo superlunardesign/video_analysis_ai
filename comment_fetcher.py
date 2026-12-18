@@ -191,6 +191,8 @@ class CommentFetcher:
                 for attempt in range(3):
                     try:
                         response = requests.get(api_url, headers=headers, params=params, timeout=30)
+                        if response.status_code == 403:
+                            print(f"[COMMENTS] RapidAPI 403 response body: {response.text[:500]}")
                         response.raise_for_status()
                         break
                     except requests.exceptions.ReadTimeout:
