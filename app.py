@@ -2682,6 +2682,17 @@ sales_channel: [only if goal involves selling — one of: tiktok_shop, affiliate
 product_info: [only if a product is featured — the product name/category ONLY if explicitly stated in the video, transcript, or note. If not stated, write "product shown but not named" or "unidentified [category]". Do NOT guess product names or brands.]
 selling_signals: [list ALL detected selling signals across ALL channels — on-screen text, visual elements, caption, hashtags, comments, transcript. Even if confidence is "possible", list what you found. Example: "orange cart icon in frames, #amazonfinds hashtag, price in caption ($5), comments asking for link"]
 
+===FORMAT_FINGERPRINT===
+Classify this video's structural FORMAT (not its topic/niche). Use these exact keys:
+hook_type: [one of: text_reveal, question, controversy, transformation_tease, process_start, shocking_stat, relatable_scenario, curiosity_gap, list_tease, direct_address]
+structure: [one of: hook_buildup_reveal, hook_list_cta, hook_process_result, hook_story_lesson, hook_compare_verdict, hook_demo_proof, hook_problem_solution, hook_tutorial_steps]
+pacing: [one of: fast_cuts, slow_reveal, steady_build, rapid_fire, dramatic_pause]
+text_strategy: [one of: bold_statements, step_labels, minimal_text, conversation_style, caption_heavy, none]
+audio_approach: [one of: original_voiceover, trending_sound, original_sound_no_speech, song_with_text, mixed_voice_and_music]
+content_format: [one of: talking_head, process_video, before_after, screen_recording, lifestyle_clip, text_on_screen, mixed_format, product_showcase, storytime, skit]
+payoff_type: [one of: transformation_reveal, information_delivery, emotional_punch, demonstration_result, list_completion, cliffhanger, call_to_action, satisfaction_loop]
+format_summary: [One sentence describing the format pattern, e.g. "Controversial text hook over silent process video with transformation reveal"]
+
 ===WHAT_THIS_VIDEO_IS===
 ELEMENT WEIGHT RULE: When describing what drives this video, weight elements by how much they
 actually carry the performance — not by how novel or funny they are to notice. A clever shirt,
@@ -3070,17 +3081,6 @@ reduce raw reach). Be honest when a change helps one goal and does nothing for a
 - [Another pattern]: [Implementation example]
 
 {"===FORMAT_MATCH===" + chr(10) + "Compare this video's execution to the reference video identified above. Include:" + chr(10) + "reference_video: [Title] (Analysis #[ID])" + chr(10) + "similarity: [what format elements they share]" + chr(10) + "execution_gaps: [specific things the reference did better — exact moments, techniques, pacing differences]" + chr(10) + "advantages: [anything THIS video does better than the reference, if any]" + chr(10) + "recommendations: [2-3 specific improvements based on what worked in the reference]" + chr(10) + "performance_explanation: [why the view count differs — execution, timing, niche, audience, or other factors]" + chr(10) if format_match_context else ""}
-===FORMAT_FINGERPRINT===
-Classify this video's structural FORMAT (not its topic/niche). Use these exact keys:
-hook_type: [one of: text_reveal, question, controversy, transformation_tease, process_start, shocking_stat, relatable_scenario, curiosity_gap, list_tease, direct_address]
-structure: [one of: hook_buildup_reveal, hook_list_cta, hook_process_result, hook_story_lesson, hook_compare_verdict, hook_demo_proof, hook_problem_solution, hook_tutorial_steps]
-pacing: [one of: fast_cuts, slow_reveal, steady_build, rapid_fire, dramatic_pause]
-text_strategy: [one of: bold_statements, step_labels, minimal_text, conversation_style, caption_heavy, none]
-audio_approach: [one of: original_voiceover, trending_sound, original_sound_no_speech, song_with_text, mixed_voice_and_music]
-content_format: [one of: talking_head, process_video, before_after, screen_recording, lifestyle_clip, text_on_screen, mixed_format, product_showcase, storytime, skit]
-payoff_type: [one of: transformation_reveal, information_delivery, emotional_punch, demonstration_result, list_completion, cliffhanger, call_to_action, satisfaction_loop]
-format_summary: [One sentence describing the format pattern, e.g. "Controversial text hook over silent process video with transformation reveal"]
-
 ===END===
 
 CRITICAL INSTRUCTIONS:
@@ -3178,7 +3178,7 @@ manufacturing a fix — fewer real improvements beat three invented ones.
         gpt_response = _api_retry(
             claude_client.messages.create,
             model=model_id,
-            max_tokens=12000,
+            max_tokens=16000,
             thinking={"type": "adaptive"},
             output_config={"effort": "high"},
             system="You are an expert in video structure, retention psychology, and content strategy. You identify what a video IS before judging it — its format, its likely goal, and how well it executes on its own terms. You analyze the specific psychological mechanisms at work: curiosity gaps, tension loops, promise/payoff timing. You never default to generic viral advice or one-size-fits-all hook templates. Your suggestions respect the creator's voice, niche, and format — you improve their video, not replace it with a different one. Correctly interpret audio based on visual context - if someone is drawing, sounds are likely marker/pen sounds, not animal noises. Ground every claim in what you actually observe in the transcript, frames, and metadata provided. Do not fabricate statistics, engagement numbers, or specific claims about trending topics. When referencing pop culture, memes, or humor, only do so when the evidence in the video supports it. If you are unsure about something, say so rather than guessing.",
