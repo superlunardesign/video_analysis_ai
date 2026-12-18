@@ -5970,6 +5970,39 @@ def delete_analysis(analysis_id):
         return jsonify({'error': str(e)}), 500
 
 
+@app.route("/debug/cleanup-duplicate-formulas")
+@login_required
+def cleanup_duplicate_formulas():
+    """One-time cleanup of duplicate hook formulas from reanalyzed videos."""
+    if current_user.email.lower() != 'christina@superlunardesign.com':
+        return "Admin only", 403
+
+    from models import HookFormula
+    from sqlalchemy import func
+
+    dupes = db.session.query(HookFormula.video_url, func.count(HookFormula.id).label('cnt')) \
+        .filter(HookFormula.video_url != '') \
+        .group_by(HookFormula.video_url) \
+        .having(func.count(HookFormula.id) > 1) \
+        .all()
+
+    removed = 0
+    kept = 0
+    for video_url, count in dupes:
+        formulas = HookFormula.query.filter_by(video_url=video_url) \
+            .order_by(HookFormula.analysis_id.desc()).all()
+        newest_analysis_id = formulas[0].analysis_id
+        for f in formulas:
+            if f.analysis_id != newest_analysis_id:
+                db.session.delete(f)
+                removed += 1
+            else:
+                kept += 1
+
+    db.session.commit()
+    return f"Cleanup complete: removed {removed} duplicate formulas, kept {kept} from latest analyses across {len(dupes)} videos."
+
+
 @app.route("/debug/db-check")
 @login_required
 def debug_db_check():
